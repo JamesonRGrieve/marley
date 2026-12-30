@@ -238,3 +238,26 @@ class TestLabTestPrint(HealthcareTestSuite):
 			msg="a draft lab test's particulars must be HTML-escaped in the Lab Test Print format",
 		)
 		self.assertIn("&lt;script&gt;LAB_PARTICULARS", printed)
+
+	def test_organism_results_appear_in_the_lab_test_print(self):
+		if not frappe.db.exists("Organism", "Escherichia coli"):
+			frappe.get_doc({"doctype": "Organism", "organism": "Escherichia coli"}).insert(
+				ignore_permissions=True
+			)
+		frappe.set_user(self.LAB_USER)
+		try:
+			lab_test = self._descriptive_lab_test()
+			lab_test.append(
+				"organism_test_items", {"organism": "Escherichia coli", "colony_population": "numerous"}
+			)
+			lab_test.save()
+			lab_test.submit()
+		finally:
+			frappe.set_user("Administrator")
+
+		printed = frappe.get_print("Lab Test", lab_test.name, self.PRINT_FORMAT)
+		self.assertIn(
+			"Escherichia coli",
+			printed,
+			msg="organism results must appear in the Lab Test Print format",
+		)
