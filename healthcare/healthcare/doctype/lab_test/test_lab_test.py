@@ -188,6 +188,39 @@ class TestLabTestPrint(HealthcareTestSuite):
 				item.result_value = "1"
 		return lab_test
 
+	def test_submitted_lab_test_print_escapes_the_result_value(self):
+		payload = "<script>LAB_RESULT_VALUE</script>"
+		frappe.set_user(self.LAB_USER)
+		try:
+			lab_test = self._descriptive_lab_test()
+			lab_test.descriptive_test_items[0].result_value = payload
+			lab_test.save()
+			lab_test.submit()
+		finally:
+			frappe.set_user("Administrator")
+
+		printed = frappe.get_print("Lab Test", lab_test.name, self.PRINT_FORMAT)
+		self.assertNotIn(
+			payload,
+			printed,
+			msg="a lab test result value must be HTML-escaped in the Lab Test Print format, not emitted as raw markup",
+		)
+		self.assertIn("&lt;script&gt;LAB_RESULT_VALUE", printed)
+
+	def test_lab_test_print_sanitizes_custom_result_but_keeps_formatting(self):
+		frappe.set_user(self.LAB_USER)
+		try:
+			lab_test = self._descriptive_lab_test()
+			lab_test.custom_result = "<b>Within range</b><script>CUSTOM_RESULT_SCRIPT</script>"
+			lab_test.save()
+			lab_test.submit()
+		finally:
+			frappe.set_user("Administrator")
+
+		printed = frappe.get_print("Lab Test", lab_test.name, self.PRINT_FORMAT)
+		self.assertIn("<b>Within range</b>", printed)
+		self.assertNotIn("<script>CUSTOM_RESULT_SCRIPT", printed)
+
 	def test_draft_lab_test_print_escapes_lab_test_particulars(self):
 		payload = "<script>LAB_PARTICULARS</script>"
 		frappe.set_user(self.LAB_USER)
