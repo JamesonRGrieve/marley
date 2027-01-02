@@ -994,7 +994,9 @@ class TestObservation(HealthcareTestSuite):
 		template.save()
 		for sent in (["10", "20"], ["10", "20", "10"]):
 			with self.subTest(sent=sent):
-				observation = self.create_lab_observation(self.get_test_patient(), template.name, "", "Numeric")
+				observation = self.create_lab_observation(
+					self.get_test_patient(), template.name, "", "Numeric"
+				)
 				record_observation_result(
 					json.dumps([{"observation": observation.name, "result": result} for result in sent])
 				)
