@@ -13,6 +13,7 @@ from healthcare.healthcare.doctype.clinical_questionnaire.clinical_questionnaire
 from healthcare.healthcare.doctype.medication_class.medication_class_seed import (
 	create_medication_classes,
 )
+from healthcare.healthcare.page.patient_history.patient_history import DEFAULT_DOCUMENT_TYPE_COLORS
 
 
 data = {
@@ -177,19 +178,19 @@ data = {
 				"insert_after": "insurance_coverage_amount",
 			},
 			{
-				"fieldname": "patient_insurance_policy",
-				"label": "Patient Insurance Policy Number",
+				"fieldname": "policy_number",
+				"label": "Insurance Policy Number",
 				"fieldtype": "Data",
 				"read_only": True,
 				"insert_after": "healthcare_insurance_col_break",
 			},
 			{
-				"fieldname": "insurance_coverage",
-				"label": "Patient Insurance Coverage",
+				"fieldname": "coverage_eligibility",
+				"label": "Coverage Eligibility",
 				"fieldtype": "Link",
 				"read_only": True,
-				"insert_after": "patient_insurance_policy",
-				"options": "Patient Insurance Coverage",
+				"insert_after": "policy_number",
+				"options": "Insurance Coverage Eligibility",
 				"no_copy": True,
 			},
 			{
@@ -197,7 +198,7 @@ data = {
 				"label": "Insurance Payor",
 				"fieldtype": "Link",
 				"read_only": True,
-				"insert_after": "insurance_coverage",
+				"insert_after": "coverage_eligibility",
 				"options": "Insurance Payor",
 				"no_copy": True,
 			},
@@ -250,10 +251,10 @@ data = {
 				"no_copy": True,
 			},
 			{
-				"fieldname": "insurance_claim_coverage",
-				"label": "Insurance Claim Coverage",
+				"fieldname": "insurance_claim_item",
+				"label": "Insurance Claim Item",
 				"fieldtype": "Link",
-				"options": "Insurance Claim Coverage",
+				"options": "Insurance Claim Item",
 				"insert_after": "insurance_claim",
 				"read_only": True,
 				"no_copy": True,
@@ -261,10 +262,10 @@ data = {
 		],
 		"Journal Entry": [
 			{
-				"fieldname": "insurance_coverage",
-				"label": "For Insurance Coverage",
+				"fieldname": "coverage_eligibility",
+				"label": "For Coverage Eligibility",
 				"fieldtype": "Link",
-				"options": "Patient Insurance Coverage",
+				"options": "Insurance Coverage Eligibility",
 				"insert_after": "due_date",
 				"read_only": True,
 				"no_copy": True,
@@ -1067,7 +1068,12 @@ def setup_patient_history_settings():
 	for dt, config in configuration.items():
 		settings.append(
 			"standard_doctypes",
-			{"document_type": dt, "date_fieldname": config[0], "selected_fields": json.dumps(config[1])},
+			{
+				"document_type": dt,
+				"date_fieldname": config[0],
+				"selected_fields": json.dumps(config[1]),
+				"color": DEFAULT_DOCUMENT_TYPE_COLORS.get(dt),
+			},
 		)
 	settings.save()
 

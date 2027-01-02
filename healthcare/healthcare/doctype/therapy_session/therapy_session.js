@@ -163,6 +163,30 @@ frappe.ui.form.on("Therapy Session", {
 		}
 	},
 
+	practitioner: async function (frm) {
+		if (frm.__setting_from_appointment) {
+			return;
+		}
+
+		const request_id = next_department_request(frm);
+		const { practitioner, department } = frm.doc;
+		if (!practitioner) {
+			return frm.set_value("department", "");
+		}
+
+		const { message } = await frappe.db.get_value(
+			"Healthcare Practitioner",
+			practitioner,
+			"department",
+		);
+		if (
+			request_id === frm.__department_request_id &&
+			frm.doc.department === department
+		) {
+			return frm.set_value("department", message?.department || "");
+		}
+	},
+
 	appointment: function (frm) {
 		if (frm.doc.appointment) {
 			frappe.call({
@@ -171,7 +195,7 @@ frappe.ui.form.on("Therapy Session", {
 					doctype: "Patient Appointment",
 					name: frm.doc.appointment,
 				},
-				callback: function (data) {
+				callback: async function (data) {
 					let values = {
 						patient: data.message.patient,
 						therapy_type: data.message.template_dn,
@@ -184,54 +208,92 @@ frappe.ui.form.on("Therapy Session", {
 						company: data.message.company,
 						duration: data.message.duration,
 					};
-					frm.set_value(values);
+					const therapy_type_changed =
+						frm.doc.therapy_type !== values.therapy_type;
+					next_department_request(frm);
+					frm.__setting_from_appointment = true;
+					try {
+						await frm.set_value(values);
+					} finally {
+						frm.__setting_from_appointment = false;
+					}
+
+					if (
+						therapy_type_changed &&
+						frm.doc.therapy_type === values.therapy_type
+					) {
+						return load_therapy_type(frm, { from_appointment: true });
+					}
 				},
 			});
 		}
 	},
 
 	therapy_type: function (frm) {
-		if (frm.doc.therapy_type) {
-			frappe.call({
-				method: "frappe.client.get",
-				args: {
-					doctype: "Therapy Type",
-					name: frm.doc.therapy_type,
-				},
-				callback: function (data) {
-					frm.set_value("duration", data.message.default_duration);
-					frm.set_value("rate", data.message.rate);
-					frm.set_value("service_unit", data.message.healthcare_service_unit);
-					frm.set_value("department", data.message.medical_department);
-					frm.doc.exercises = [];
-					$.each(data.message.exercises, function (_i, e) {
-						let exercise = frm.add_child("exercises");
-						exercise.exercise_type = e.exercise_type;
-						exercise.difficulty_level = e.difficulty_level;
-						exercise.counts_target = e.counts_target;
-						exercise.assistance_level = e.assistance_level;
-					});
-					frm.clear_table("codification_table");
-					$.each(data.message.codification_table, function (k, val) {
-						if (val.code_value) {
-							let mcode = frm.add_child("codification_table");
-							mcode.code_value = val.code_value;
-							mcode.code_system = val.code_system;
-							mcode.code = val.code;
-							mcode.description = val.description;
-							mcode.system = val.system;
-						}
-					});
-					refresh_field("codification_table");
-					refresh_field("exercises");
-				},
-			});
-		} else {
-			frm.clear_table("codification_table");
-			frm.refresh_field("codification_table");
+		if (frm.__setting_from_appointment) {
+			return;
 		}
+
+		return load_therapy_type(frm);
 	},
 });
+
+function load_therapy_type(frm, { from_appointment = false } = {}) {
+	const request_id = from_appointment ? undefined : next_department_request(frm);
+	const { therapy_type } = frm.doc;
+	if (therapy_type) {
+		return frappe.call({
+			method: "frappe.client.get",
+			args: {
+				doctype: "Therapy Type",
+				name: therapy_type,
+			},
+			callback: function (data) {
+				if (frm.doc.therapy_type !== therapy_type) {
+					return;
+				}
+
+				if (!from_appointment) {
+					frm.set_value("duration", data.message.default_duration);
+					frm.set_value("service_unit", data.message.healthcare_service_unit);
+					if (request_id === frm.__department_request_id) {
+						frm.set_value("department", data.message.medical_department);
+					}
+				}
+				frm.set_value("rate", data.message.rate);
+				frm.doc.exercises = [];
+				$.each(data.message.exercises, function (_i, e) {
+					let exercise = frm.add_child("exercises");
+					exercise.exercise_type = e.exercise_type;
+					exercise.difficulty_level = e.difficulty_level;
+					exercise.counts_target = e.counts_target;
+					exercise.assistance_level = e.assistance_level;
+				});
+				frm.clear_table("codification_table");
+				$.each(data.message.codification_table, function (k, val) {
+					if (val.code_value) {
+						let mcode = frm.add_child("codification_table");
+						mcode.code_value = val.code_value;
+						mcode.code_system = val.code_system;
+						mcode.code = val.code;
+						mcode.description = val.description;
+						mcode.system = val.system;
+					}
+				});
+				refresh_field("codification_table");
+				refresh_field("exercises");
+			},
+		});
+	} else {
+		frm.clear_table("codification_table");
+		frm.refresh_field("codification_table");
+	}
+}
+
+function next_department_request(frm) {
+	frm.__department_request_id = (frm.__department_request_id ?? 0) + 1;
+	return frm.__department_request_id;
+}
 
 let calculate_age = function (birth) {
 	const birth_date = moment(birth, "YYYY-MM-DD", true);
