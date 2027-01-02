@@ -126,7 +126,7 @@ class InsuranceClaim(Document):
 		# above and contributes nothing to the totals, so the amount test below would hold
 		# trivially (0 == 0) and complete the claim while a service is still open and nothing was
 		# paid. The claim is only finished once no coverage is still Submitted.
-		has_open_coverage = any(coverage.status == "Submitted" for coverage in self.coverages)
+		has_open_coverage = any(coverage.status == "Submitted" for coverage in self.items)
 		if (
 			not has_open_coverage
 			and self.outstanding_amount == 0

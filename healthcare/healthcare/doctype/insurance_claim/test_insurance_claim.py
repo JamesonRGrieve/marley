@@ -140,15 +140,15 @@ class TestInsuranceClaim(HealthcareTestSuite):
 		frappe.db.delete("Patient Appointment", {"appointment_type": "_Test Appointment"})
 		frappe.db.delete("Insurance Payor Contract", {"insurance_payor": "_Test Insurance Payor"})
 
-		eligibility_plan = create_payor_insurance_eligibility_plan()
+		insurance_plan = create_insurance_plan()
 		contract = get_new_payor_contract_doc(today(), add_years(today(), 1))
 		contract.submit()
 
-		insurance_policy = get_new_insurance_policy(self.patient, eligibility_plan)
+		insurance_policy = get_new_insurance_policy(self.patient, insurance_plan)
 		insurance_policy.submit()
 
 		appointment_type = "_Test Appointment Type"
-		create_item_insurance_eligibility("Service", "Appointment Type", appointment_type, eligibility_plan)
+		create_insurance_plan_benefit("Service", "Appointment Type", appointment_type, insurance_plan)
 
 		# two insured appointments -> a claim with two coverages
 		for day_offset in (0, 1):
@@ -172,16 +172,16 @@ class TestInsuranceClaim(HealthcareTestSuite):
 		claim.patient = self.patient
 		claim.insurance_policy = insurance_policy.name
 		claim.valid_till = add_years(today(), 1)
-		claim.get_coverages()
+		claim.get_claim_items()
 		claim.save()
 		claim.submit()
 		claim.reload()
-		self.assertEqual(len(claim.coverages), 2)
+		self.assertEqual(len(claim.items), 2)
 
 		# reject one coverage, leave the other open (Submitted)
-		claim.coverages[0].status = "Rejected"
-		claim.coverages[0].payment_error_reason = "not covered"
-		claim.coverages[1].status = "Submitted"
+		claim.items[0].status = "Rejected"
+		claim.items[0].payment_error_reason = "not covered"
+		claim.items[1].status = "Submitted"
 		claim.save()
 		claim.reload()
 		self.assertEqual(
